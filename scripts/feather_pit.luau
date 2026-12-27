@@ -132,6 +132,7 @@ local jobs: { any } = {}
 local site_wait, gone = 0.0, 0
 local scene: any = stored("scene5") -- what the look through the scene told: from, to, height, shift
 local match: any = nil
+local scan: any = nil -- the look through the scene while it runs
 local phase, phase_t = "none", 0.0
 local panel, side, pick = nil :: string?, 1, 1 -- the page of the menu, the bird and the line chosen
 local away = 1e9
@@ -488,7 +489,6 @@ local function progress(k: number, clip: number?): number?
 	local v = call("ENTITY::GET_ENTITY_ANIM_CURRENT_TIME", "h,u32,u32->f32", built.birds[k], DICT, FIGHTERS[clip or k])
 	return if type(v) == "number" and v > 0 and v <= 1 then v else nil
 end
-local scan: any = nil
 -- When do the two fight? Both down on the floor and close, but not in one and the same place: that is where they wait
 -- before they are carried in.
 local function read_scan(s: { any }): any
