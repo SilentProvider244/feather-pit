@@ -1,8 +1,8 @@
 --!strict
--- Feather Pit 0.2.0, SilentProvider244, GPL-3.0-or-later.
+-- Feather Pit 0.3.0, SilentProvider244, GPL-3.0-or-later.
 -- Rooster fights with bets, in the hall the story uses for them: the ring, the board and the lamps are the game's own.
--- Birds and crowd move with the scene that was made for this ring. It is played around its own middle, and a short look
--- through it tells from when to when two birds really fight: the rest of it is waiting and being carried.
+-- The birds fight with the scene that was made for this ring. The first time it is played through once, out of sight and
+-- faster, to learn from when to when the two really go at each other: the rest of it is waiting and being carried.
 
 local LOG = "[FeatherPit] "
 local ZERO = string.rep("\0", 16)
@@ -14,9 +14,11 @@ local RING = { x = -5251.838, y = -3027.455, z = 2.29, turn = 0.75046, wide = 2.
 local STAGE = { x = -5254.09, y = -3024.09, z = 3.2 }
 local AREA = RING
 local STAND = 0.27 -- a bird on its feet: its middle over the floor
-local NEAR, FAR = 45.0, 75.0 -- built up from here, gone from there
+local NEAR, FAR = 100.0, 110.0 -- built up from here, gone from there
+local LOOK = 60.0 -- the scene is only played through from here on: birds far away may stand still
+local OPEN = 12.0 -- how long the bets are open before the birds go in without you
 local DICT = 0x938BAACE
-local COCKS = { 0x043C8191, 0x1582241C, 0x96E8A6E7, 0xAA26CD63 }
+local FIGHTERS = { 0x96E8A6E7, 0xAA26CD63 } -- the third and fourth bird of the scene are the two that fight
 local CLIP_S = 126.07
 local RED_MODEL = { "0x502A0DAC6F986643", 0x6F986643 } -- crb_chicken_cubalaya_m_00
 local BLUE_MODEL = { "0x3851359D5123190C", 0x5123190C } -- crb_chicken_leghorn_m_00
@@ -25,11 +27,7 @@ local CROWD = {
 	{ "0xE71F9664820D1C17", 0x820D1C17 }, { "0xD29FC74C66D40506", 0x66D40506 }, { "0x91D8F38C82134E06", 0x82134E06 },
 	{ "0x7C560DE7DD8B77C6", 0xDD8B77C6 }, { "0x307FDBB5E2D7B09B", 0xE2D7B09B },
 }
--- The people of the scene: during a fight, and before and after it. The last one calls the fights.
-local SPECS = {
-	{ 0x06714277, 0x99ABB2F5 }, { 0xBCA5AEE1, 0x60B1C102 }, { 0x7C88AEA8, 0x76E0ED60 }, { 0x6AE60B63, 0xCE2D1BF7 }, { 0xB24F1A48, 0xE25D4457 },
-	{ 0xC60F41C8, 0xA97F529C }, { 0x43C33D1E, 0xBFCC7F36 }, { 0x73F78831, 0x95E204D5 }, { 0x20C3A1A6, 0x731803B7 },
-}
+local PEOPLE = 9
 local ACTS = { "stand_armscrossed", "stand_drink", "stand_armscrossed", "stand_smoke" }
 local WALLET = 0x96F2DE61
 local STAKES = { 100, 250, 500, 1000, 2500, 5000, 10000 }
@@ -45,23 +43,24 @@ local BIRDS = {
 }
 local TEXT = {
 	en = {
-		bet = "Place a bet", title = "NEXT FIGHT", stake = "Stake", wins = "wins", pays = "pays", cash = "Cash",
-		help = "Left/Right bird   Up/Down stake   Enter/Cross bet   Backspace/Circle leave",
-		poor = "Not enough cash", soon = "The birds go in", won = "wins the fight", you_won = "You win $%s", you_lost = "You lose $%s",
-		no_bet = "No bet this time", yours = "YOUR BIRD", wait = "Next pair is on its way", refund = "Fight called off, stake returned",
+		bet = "Place a bet", title = "%s vs %s", sub = "They wait for the bell. Your money on one of them?", on = "Bet on %s", much = "Your money on %s",
+		how = "How much?   Wins and losses %d-%d", odds = "%d-%d   pays %.2f", pays = "pays $%s", leave = "Leave", back = "Back", choose = "Choose", take = "Select", keys = { "Up / Down", "Enter", "Backspace" },
+		poor = "not enough cash", soon = "The birds go in", won = "wins the fight", you_won = "You win $%s", you_lost = "You lose $%s",
+		no_bet = "No bet this time", yours = "YOUR BIRD", wait = "The next pair is on its way", refund = "Fight called off, stake returned",
 		says = { "They circle", "A quick jump", "Feathers everywhere", "Good hit", "Back on its feet", "The crowd gets loud", "Neither gives way" },
 		tired = "%s is getting tired", quits = "%s has had enough",
 	},
 	de = {
-		bet = "Wette setzen", title = "NÄCHSTER KAMPF", stake = "Einsatz", wins = "Siege", pays = "zahlt", cash = "Bargeld",
-		help = "Links/Rechts Hahn   Hoch/Runter Einsatz   Enter/Kreuz setzen   Rücktaste/Kreis weg",
-		poor = "Nicht genug Bargeld", soon = "Die Hähne kommen rein", won = "gewinnt den Kampf", you_won = "Du gewinnst $%s", you_lost = "Du verlierst $%s",
+		bet = "Wette setzen", title = "%s gegen %s", sub = "Sie warten auf den Gong. Dein Geld auf einen der beiden?", on = "Auf %s setzen", much = "Dein Geld auf %s",
+		how = "Wie viel?   Siege und Niederlagen %d-%d", odds = "%d-%d   zahlt %.2f", pays = "zahlt $%s", leave = "Gehen", back = "Zurück", choose = "Wählen", take = "Nehmen", keys = { "Hoch / Runter", "Enter", "Rücktaste" },
+		poor = "nicht genug Bargeld", soon = "Die Hähne kommen rein", won = "gewinnt den Kampf", you_won = "Du gewinnst $%s", you_lost = "Du verlierst $%s",
 		no_bet = "Diesmal keine Wette", yours = "DEIN HAHN", wait = "Das nächste Paar kommt", refund = "Kampf abgesagt, Einsatz zurück",
 		says = { "Sie umkreisen sich", "Ein schneller Sprung", "Überall Federn", "Guter Treffer", "Wieder auf den Beinen", "Die Leute werden laut", "Keiner gibt nach" },
 		tired = "%s wird müde", quits = "%s hat genug",
 	},
 }
 
+local GERMAN, GERMANY = vise.joaat("de") % 4294967296, vise.joaat("de-de") % 4294967296
 local enabled = true
 local clock = 0.0
 local T: any = TEXT.en
@@ -131,10 +130,11 @@ local pit: any = nil -- where the pit stands: x, y, z
 local built: any = nil -- everything in the world: things, people, birds
 local jobs: { any } = {}
 local site_wait, gone = 0.0, 0
-local scene: any = stored("scene4") -- what the look through the scene told: pair, from, to, heights, people
+local scene: any = stored("scene5") -- what the look through the scene told: from, to, height, shift
 local match: any = nil
 local phase, phase_t = "none", 0.0
-local panel, side, stake_at = false, 1, 3
+local panel, side, pick = nil :: string?, 1, 1 -- the page of the menu, the bird and the line chosen
+local away = 1e9
 local bet: any = nil
 local toast, toast_until = "", 0.0
 local cash = 0
@@ -311,7 +311,7 @@ local function tear_down(why: string)
 		drop(h, "OBJECT::DELETE_OBJECT")
 	end
 	call("STREAMING::REMOVE_ANIM_DICT", "u32->", DICT)
-	built, match, jobs, panel, phase, scan = nil, nil, {}, false, "none", nil
+	built, match, jobs, panel, phase, scan = nil, nil, {}, nil, "none", nil
 	say("pit cleared: " .. why)
 end
 
@@ -383,8 +383,36 @@ local function work(dt: number)
 	end
 end
 
+-- What somebody at the ring does. The place in the call is a direction: without it they turn to the north.
+local function act(h: any, name: string)
+	local face = built.home[h].face
+	call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, face)
+	call("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", "h,u32,i32,b,u32,f32,b->", h, vise.joaat(name), -1, true, 0, face, false)
+end
+-- Whoever has turned away from the ring is turned back.
+local function watch_ring(dt: number)
+	built.looked += dt
+	if built.looked < 1.0 then
+		return
+	end
+	built.looked = 0.0
+	for _, h in built.people do
+		local a = if valid(h) then call("ENTITY::GET_ENTITY_HEADING", "h->f32", h) else nil
+		if type(a) == "number" and a == a then
+			local off = (a - built.home[h].face + math.pi) % (2 * math.pi) - math.pi
+			if math.abs(off) > 0.45 then
+				call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, built.home[h].face)
+				built.turned = (built.turned or 0) + 1
+				if built.turned == 1 then
+					say(string.format("somebody looked away from the ring by %.0f degrees, turned back", math.deg(off)))
+				end
+			end
+		end
+	end
+end
+
 local function build()
-	built = { birds = {}, people = {}, things = {}, home = {}, tall = 1.0 }
+	built = { birds = {}, people = {}, things = {}, home = {}, looked = 0.0 }
 	call("STREAMING::REQUEST_ANIM_DICT", "u32->", DICT)
 	local places = {}
 	for _, v in { -0.8, 0.8, -2.4, 2.4, 0.0 } do
@@ -392,7 +420,7 @@ local function build()
 			local x, y = spot(u, v)
 			local g = ground(x, y, pit.z + 1.9)
 			-- Free floor only: a table or a crate would be higher.
-			if g and math.abs(g - pit.z) < 0.25 and (u ~= -3.7 or v == 0.0) and #places < #SPECS then
+			if g and math.abs(g - pit.z) < 0.25 and (u ~= -3.7 or v == 0.0) and #places < PEOPLE then
 				table.insert(places, { x = x, y = y, z = g, face = RING.turn + (if u < 0 then -1 else 1) * math.pi / 2 })
 			end
 		end
@@ -400,19 +428,19 @@ local function build()
 	for k, s in places do
 		table.insert(jobs, { model = CROWD[(k - 1) % #CROWD + 1], x = s.x, y = s.y, z = s.z + 1.0, heading = s.face, done = function(h: any)
 			table.insert(built.people, h)
-			built.home[h] = { x = s.x, y = s.y, z = s.z, face = s.face, act = ACTS[k % #ACTS + 1], spec = 0 }
+			built.home[h] = { x = s.x, y = s.y, z = s.z, face = s.face, act = ACTS[k % #ACTS + 1] }
 			call("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", h, true)
 			call("PED::SET_PED_FLEE_ATTRIBUTES", "h,i32,b->", h, 0x7FF, false)
 			call("ENTITY::SET_ENTITY_HEADING", "h,f32->", h, s.face)
-			show(h, scene ~= nil)
+			act(h, built.home[h].act)
 		end })
 	end
 	if #places < 5 then
 		say("only " .. #places .. " places are free by the ring")
 	end
 end
-local function order_bird(model: any, k: number, n: number)
-	local x, y = spot(if n > 2 then (k % 2) - 0.5 else 0.0, if n > 2 then k - 2.5 else (if k == 1 then 2.5 else -2.5))
+local function order_bird(model: any, k: number)
+	local x, y = spot(0.0, if k == 1 then 2.5 else -2.5)
 	local a = RING.turn + (if k == 1 then math.pi else 0.0)
 	table.insert(jobs, { model = model, x = x, y = y, z = pit.z + 0.1, heading = a, done = function(h: any)
 		built.birds[k] = h
@@ -434,174 +462,139 @@ end
 -- ---- The clips -----------------------------------------------------------------------------------
 
 -- Settings of the command, read from the game: dictionary and clip at 0x08 and 0x0C, start, rate and weight at 0x10,
--- 0x14 and 0x18, blends at 0x20, 0x24 and 0x50, time at 0x28, flags at 0x38 (1 goes round, 2 holds the end), the scene's
+-- 0x14 and 0x18, blends at 0x20, 0x24 and 0x50, time at 0x28, flags at 0x38 (2 holds the end), the scene's
 -- place at 0x58 (metres) and its turn at 0x68, 0x6C and 0x70 (radians).
-local function play(h: any, clip: number, start: number, blend: number, z: number, flags: number?)
+local function play(h: any, clip: number, start: number, blend: number, x: number, y: number, z: number, rate: number)
 	local p = buffer.create(0x100)
 	buffer.writeu32(p, 0x08, DICT)
 	buffer.writeu32(p, 0x0C, clip)
 	buffer.writef32(p, 0x10, start)
-	buffer.writef32(p, 0x14, 1.0)
+	buffer.writef32(p, 0x14, rate)
 	buffer.writef32(p, 0x18, 1.0)
 	buffer.writef32(p, 0x20, blend)
 	buffer.writef32(p, 0x24, 0.25)
 	buffer.writei32(p, 0x28, -1)
-	buffer.writeu32(p, 0x38, flags or 2)
+	buffer.writeu32(p, 0x38, 2)
 	buffer.writef32(p, 0x50, blend)
-	buffer.writef32(p, 0x58, STAGE.x)
-	buffer.writef32(p, 0x5C, STAGE.y)
+	buffer.writef32(p, 0x58, x)
+	buffer.writef32(p, 0x5C, y)
 	buffer.writef32(p, 0x60, z)
 	buffer.writef32(p, 0x70, RING.turn)
 	call("TASK::PLAY_ENTITY_SCRIPTED_ANIM", "h,buf->", h, p)
 end
 
-local STEPS = 63 -- one look every two seconds
+-- How far a bird is in its clip, 0 to 1. Nil when the game does not say.
+local function progress(k: number, clip: number?): number?
+	local v = call("ENTITY::GET_ENTITY_ANIM_CURRENT_TIME", "h,u32,u32->f32", built.birds[k], DICT, FIGHTERS[clip or k])
+	return if type(v) == "number" and v > 0 and v <= 1 then v else nil
+end
 local scan: any = nil
--- When do two of them fight? Both low, inside the ring and close together, but not in one and the same place: that is
--- where all of them wait before they are carried in.
-local function read_pair(s: any, a: number, b: number): any
-	local low = 1e9
-	for i = 1, STEPS do
-		local p, q = s[i][a], s[i][b]
-		if p and q and in_ring(p[1], p[2]) and in_ring(q[1], q[2]) then
-			low = math.min(low, p[3], q[3])
+-- When do the two fight? Both down on the floor and close, but not in one and the same place: that is where they wait
+-- before they are carried in.
+local function read_scan(s: { any }): any
+	local lows = {}
+	for _, r in s do
+		r.d = math.sqrt((r[2] - r[5]) ^ 2 + (r[3] - r[6]) ^ 2)
+		if r.d > 0.2 and r.d < 4.8 then
+			table.insert(lows, math.min(r[4], r[7]))
 		end
 	end
-	local best: any, run, from, miss = nil, 0, 1, 0
-	for i = 1, STEPS do
-		local p, q = s[i][a], s[i][b]
-		local ok = false
-		if p and q and in_ring(p[1], p[2]) and in_ring(q[1], q[2]) then
-			local d = math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2)
-			ok = d > 0.2 and d < 4.8 and math.min(p[3], q[3]) < low + 0.35 and math.max(p[3], q[3]) < low + 1.2
-		end
-		if ok then
-			if run == 0 then
-				from = i
+	if #lows < 20 then
+		return nil
+	end
+	table.sort(lows)
+	local low = lows[math.ceil(#lows * 0.1)]
+	local best: any, first, last, near = nil, nil :: any, nil :: any, 9.0 -- two that only stand there apart do not fight
+	for i, r in s do
+		if r.d > 0.2 and r.d < 4.8 and math.min(r[4], r[7]) < low + 0.3 and math.max(r[4], r[7]) < low + 0.9 then
+			-- A jump may take them out of it for a moment.
+			if not first or (r[1] - s[last][1]) * CLIP_S > 1.5 then
+				first, near = i, 9.0
 			end
-			run, miss = run + 1 + miss, 0
-			if not best or run > best.run then
-				best = { a = a, b = b, run = run, from = (from - 1) / STEPS, to = (from + run - 2) / STEPS, low = low }
-			end
-		elseif run > 0 then
-			miss += 1
-			if miss > 1 then
-				run, miss = 0, 0
+			last = i
+			near = math.min(near, r.d)
+			local long = (r[1] - s[first][1]) * CLIP_S
+			if near < 1.5 and (not best or long > best.long) then
+				best = { long = long, first = first, last = i }
 			end
 		end
 	end
-	return best
+	if not best or best.long < 6 then
+		return nil
+	end
+	local floor, n, x, y, inside = {}, 0, 0.0, 0.0, 0
+	for i = best.first, best.last do
+		local r = s[i]
+		table.insert(floor, math.min(r[4], r[7]))
+		n += 1
+		x += (r[2] + r[5]) / 2
+		y += (r[3] + r[6]) / 2
+		if in_ring(r[2], r[3]) and in_ring(r[5], r[6]) then
+			inside += 1
+		end
+	end
+	table.sort(floor)
+	-- Not in this ring: moved there.
+	local dx, dy = 0.0, 0.0
+	if inside < n * 0.8 then
+		dx, dy = RING.x - x / n, RING.y - y / n
+	end
+	return { from = s[best.first][1], to = s[best.last][1], lift = pit.z + STAND - floor[math.ceil(#floor / 2)], dx = dx, dy = dy }
 end
-local function read_scan(s: any): any
-	local best: any = nil
-	for a = 1, 3 do
-		for b = a + 1, 4 do
-			local f = read_pair(s, a, b)
-			if f and f.run >= 4 then
-				say(string.format("birds %d and %d are at each other from %.0f to %.0f s", a, b, f.from * CLIP_S, f.to * CLIP_S))
-				if not best or f.run > best.run then
-					best = f
-				end
-			end
-		end
-	end
-	return best
-end
--- Who of the scene's people can be used here: on the floor, outside the ring, and not walking about.
-local function read_people(s: any, f: any): { any }
-	local good, lifts = {}, {}
-	local first, last = math.floor(f.from * STEPS) + 1, math.min(STEPS, math.ceil(f.to * STEPS))
-	for k = 1, #SPECS do
-		local at: any, ok, way, why = nil, true, 0.0, ""
-		for i = first, last do
-			local p = s[i][4 + k]
-			if not p then
-				ok, why = false, "not there"
-				break
-			end
-			at = at or p
-			way = math.max(way, math.sqrt((p[1] - at[1]) ^ 2 + (p[2] - at[2]) ^ 2))
-			if in_ring(p[1], p[2]) or math.sqrt((p[1] - pit.x) ^ 2 + (p[2] - pit.y) ^ 2) > 8 then
-				ok, why = false, "place"
-			end
-		end
-		if ok and at then
-			local g = ground(at[1], at[2], pit.z + 1.9)
-			if not g or math.abs(g - pit.z) > 0.3 then
-				ok, why = false, "no floor"
-			elseif way > 1.2 then
-				ok, why = false, "walks"
-			else
-				table.insert(lifts, g + built.tall - at[3])
-				table.insert(good, { spec = k, x = at[1], y = at[2] })
-			end
-		end
-		if at then
-			say(string.format("person %d: %.1f %.1f %.2f, moves %.1f%s", k, at[1], at[2], at[3], way, if ok then "" else ", not used: " .. why))
-		end
-	end
-	table.sort(lifts)
-	local lift = lifts[(#lifts + 1) // 2] or 0.0
-	for _, g in good do
-		g.lift = lift
-	end
-	return good
-end
-local function scan_all(i: number)
-	for k = 1, 4 do
-		play(built.birds[k], COCKS[k], (i - 1) / STEPS, 0.0, STAGE.z)
-	end
-	for k, h in built.people do
-		play(h, SPECS[k][1], (i - 1) / STEPS, 0.0, STAGE.z)
-	end
-end
+-- Plays the scene through once at three times its speed, or at its own when the game does not tell how far it is.
 local function scan_step(dt: number): boolean
 	if not scan then
-		scan = { at = 1, t = 0.0, points = {} }
-		local h = built.people[1]
-		if h then
-			local _, _, hz = where(h)
-			built.tall = if hz then math.clamp(hz - built.home[h].z, 0.8, 1.2) else 1.0
+		scan = { t = 0.0, next = 0.0, rate = 3.0, told = false, points = {} }
+	end
+	if not scan.on then
+		scan.on = true
+		for k = 1, 2 do
+			play(built.birds[k], FIGHTERS[k], 0.0, 0.0, STAGE.x, STAGE.y, STAGE.z, scan.rate)
 		end
-		scan_all(1)
 		return false
 	end
 	scan.t += dt
-	if scan.t < 0.2 then
+	if scan.t < scan.next then
 		return false
 	end
-	local row = {}
-	for k = 1, 4 + #built.people do
-		local x, y, z = where(if k <= 4 then built.birds[k] else built.people[k - 4])
-		if x and y and z then
-			row[k] = { x, y, z }
+	scan.next = scan.t + 0.05
+	local at = progress(1)
+	scan.told = scan.told or at ~= nil
+	if not scan.told and scan.rate > 1 then
+		if scan.t > 5 then
+			scan = { t = 0.0, next = 0.0, rate = 1.0, told = false, points = {} }
 		end
+		return false
 	end
-	scan.points[scan.at] = row
-	scan.at += 1
-	scan.t = 0.0
-	if scan.at <= STEPS then
-		scan_all(scan.at)
+	if not scan.told then
+		at = scan.t / CLIP_S
+	end
+	local x, y, z = where(built.birds[1])
+	local u, v, w = where(built.birds[2])
+	local before = scan.points[#scan.points]
+	if at and x and y and z and u and v and w and (not before or at > before[1]) then
+		table.insert(scan.points, { at, x, y, z, u, v, w })
+	end
+	before = scan.points[#scan.points]
+	if (not before or before[1] < 0.98) and scan.t < CLIP_S + 10 then
 		return false
 	end
 	local found = read_scan(scan.points)
-	if found then
-		found.lift = pit.z + STAND - found.low
-		found.people = read_people(scan.points, found)
-		say(string.format("clips: birds %d and %d, %.2f to %.2f, lift %.2f, %d people", found.a, found.b, found.from, found.to, found.lift, #found.people))
-		scene = found
-		pcall(vise.storage.set, "scene4", scene)
-	else
-		scene = { free = true, people = {} }
-		for i = 1, STEPS, 6 do
-			local line = ""
-			for k = 1, 4 do
-				local p = scan.points[i][k]
-				line ..= if p then string.format(" | %.1f %.1f %.1f", p[1] - RING.x, p[2] - RING.y, p[3]) else " | -"
-			end
-			say(string.format("at %.0f s%s", (i - 1) / STEPS * CLIP_S, line))
+	say(string.format("looked through the scene in %.0f s, %d points, game tells the time: %s", scan.t, #scan.points, tostring(scan.told)))
+	local again = 0.0
+	for _, r in scan.points do
+		if r[1] >= again then
+			again = r[1] + 0.05
+			say(string.format("at %.0f s | %.1f %.1f %.2f | %.1f %.1f %.2f", r[1] * CLIP_S, r[2] - RING.x, r[3] - RING.y, r[4], r[5] - RING.x, r[6] - RING.y, r[7]))
 		end
-		say("the scene did not bring two birds together, they move on their own this time")
+	end
+	if found then
+		say(string.format("the birds fight from %.0f to %.0f s, lift %.2f, moved %.1f %.1f", found.from * CLIP_S, found.to * CLIP_S, found.lift, found.dx, found.dy))
+		scene = found
+		pcall(vise.storage.set, "scene5", scene)
+	else
+		scene = { free = true }
+		say("the scene did not bring the two together, they move on their own this time")
 	end
 	scan = nil
 	return true
@@ -677,13 +670,8 @@ local function start_clips()
 	local need = math.min(span, match.length / CLIP_S)
 	match.clip_from = scene.from + math.random() * (span - need)
 	match.clip_until = phase_t + (scene.to - match.clip_from) * CLIP_S - 0.5
-	play(a, COCKS[scene.a], match.clip_from, 0.2, STAGE.z + scene.lift)
-	play(b, COCKS[scene.b], match.clip_from, 0.2, STAGE.z + scene.lift)
-	for _, h in built.people do
-		local s = built.home[h].part
-		if s then
-			play(h, SPECS[s.spec][1], match.clip_from, 0.5, STAGE.z + s.lift)
-		end
+	for k, h in { a, b } do
+		play(h, FIGHTERS[k], match.clip_from, 0.2, STAGE.x + scene.dx, STAGE.y + scene.dy, STAGE.z + scene.lift, 1.0)
 	end
 end
 local function walk(h: any, x: number, y: number, speed: number)
@@ -709,8 +697,8 @@ local function finish()
 	local win, lose = match.birds[w], match.birds[3 - w]
 	for k = 1, 2 do
 		if not scene.free then
-			for _, c in { scene.a, scene.b } do
-				call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", built.birds[k], DICT, COCKS[c], -4.0)
+			for _, c in FIGHTERS do
+				call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", built.birds[k], DICT, c, -4.0)
 			end
 		end
 	end
@@ -729,57 +717,33 @@ local function finish()
 		settle()
 	end
 	for i, h in built.people do
-		if i % 3 ~= 0 and not built.home[h].part then
-			call("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", "h,u32,i32,b,b,f32,b->", h, vise.joaat("stand_cheer"), -1, true, false, 0.0, false)
+		if i % 3 ~= 0 then
+			act(h, "stand_cheer")
 		end
 	end
 	go("result")
 end
 local function calm_down()
 	for _, h in built.people do
-		local home = built.home[h]
-		if home.part then
-			play(h, SPECS[home.part.spec][2], 0.0, 0.5, STAGE.z + home.part.lift, 1)
-		else
-			call("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", "h,u32,i32,b,b,f32,b->", h, vise.joaat(home.act), -1, true, false, 0.0, false)
-		end
+		act(h, built.home[h].act)
 	end
-end
--- Everybody to their place: the scene's own where it fits, a free one by the ring otherwise.
-local function seat_people()
-	local parts = (scene and scene.people) or {}
-	for k, h in built.people do
-		local home = built.home[h]
-		home.part = parts[k]
-		if not home.part then
-			-- Nobody of the scene may stand there already.
-			local free = true
-			for _, s in parts do
-				free = free and math.sqrt((s.x - home.x) ^ 2 + (s.y - home.y) ^ 2) > 0.7
-			end
-			call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", h, DICT, SPECS[k][1], -8.0)
-			put(h, home.x, home.y, home.z + built.tall, home.face)
-			show(h, free)
-			call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", h, free, true, false)
-		else
-			show(h, true)
-		end
-	end
-	calm_down()
 end
 
 -- ---- Betting --------------------------------------------------------------------------------------
 
+local with_pad = false -- what was used last: the menu shows its buttons
 local function pressed(keys: { any }, pads: { string }): boolean
 	for _, k in keys do
 		local ok, r = pcall(vise.input.just_pressed, k)
 		if ok and r then
+			with_pad = false
 			return true
 		end
 	end
 	for _, p in pads do
 		local ok, r = pcall(vise.input.pad_just_pressed, p)
 		if ok and r then
+			with_pad = true
 			return true
 		end
 	end
@@ -798,48 +762,85 @@ local function purse(): number
 	local v = call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, 0)
 	return if type(v) == "number" and v >= 0 then v else 0
 end
-local function place_bet()
-	local stake = STAKES[stake_at]
+local function place_bet(stake: number)
 	local before = purse()
 	if before < stake then
-		tell(T.poor, 2.5)
+		tell(string.upper(string.sub(T.poor, 1, 1)) .. string.sub(T.poor, 2), 2.5)
 		return
 	end
 	local after = call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, -stake)
 	-- Only a stake that really left the wallet is a bet.
 	if type(after) ~= "number" or after > before - stake then
 		say("the wallet did not take the stake")
-		tell(T.poor, 2.5)
+		tell(string.upper(string.sub(T.poor, 1, 1)) .. string.sub(T.poor, 2), 2.5)
 		return
 	end
 	bet = { side = side, stake = stake, pays = math.floor(stake * match.odds[side] + 0.5) }
 	match.mine = side
 	cash = after
-	panel = false
+	panel = nil
 	go("ready")
+end
+-- The lines of the menu: what it says, and on the right what it means.
+local function items(): (string, string, { { string } })
+	local names = { match.birds[1].name, match.birds[2].name }
+	local list = {}
+	if panel == "stake" then
+		for _, stake in STAKES do
+			table.insert(list, { "$" .. money(stake), if cash < stake then T.poor else string.format(T.pays, money(math.floor(stake * match.odds[side] + 0.5))) })
+		end
+		table.insert(list, { T.back, "" })
+		return string.format(T.much, names[side]), string.format(T.how, record(match.birds[side])), list
+	end
+	for k = 1, 2 do
+		local w, l = record(match.birds[k])
+		table.insert(list, { string.format(T.on, names[k]), string.format(T.odds, w, l, match.odds[k]) })
+	end
+	table.insert(list, { T.leave, "" })
+	return string.format(T.title, names[1], names[2]), T.sub, list
+end
+local function page(name: string?)
+	panel, pick = name, 1
+	-- Once left, the birds need not wait any longer.
+	if name == nil then
+		phase_t = math.max(phase_t, OPEN - 3)
+	end
 end
 local function betting()
 	if not panel then
 		if last_near and pressed({ "E" }, { "DPAD_RIGHT" }) then
-			panel, side, cash = true, 1, purse()
+			side, cash = 1, purse()
+			page("birds")
 		end
 		return
 	end
 	for _, h in BLOCK do
 		call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, false)
 	end
-	if not last_near or pressed({ 8 }, { "B" }) then
-		panel = false
-	elseif pressed({ 37 }, { "DPAD_LEFT" }) then
-		side = 1
-	elseif pressed({ 39 }, { "DPAD_RIGHT" }) then
-		side = 2
+	if not last_near then
+		page(nil)
+		return
+	end
+	local _, _, list = items()
+	if pressed({ 8 }, { "B" }) then
+		page(if panel == "stake" then "birds" else nil)
 	elseif pressed({ 38 }, { "DPAD_UP" }) then
-		stake_at = math.min(#STAKES, stake_at + 1)
+		pick = (pick - 2) % #list + 1
 	elseif pressed({ 40 }, { "DPAD_DOWN" }) then
-		stake_at = math.max(1, stake_at - 1)
+		pick = pick % #list + 1
 	elseif pressed({ 13, "E" }, { "A" }) then
-		place_bet()
+		if panel == "stake" then
+			if pick > #STAKES then
+				page("birds")
+			else
+				place_bet(STAKES[pick])
+			end
+		elseif pick <= 2 then
+			side = pick
+			page("stake")
+		else
+			page(nil)
+		end
 	end
 end
 
@@ -856,50 +857,47 @@ end
 local function run(dt: number)
 	phase_t += dt
 	work(dt)
+	watch_ring(dt)
 	if phase == "none" then
 		if #jobs > 0 then
 			return
 		end
 		if scene == nil then
-			for k = 1, 4 do
-				order_bird(RED_MODEL, k, 4)
+			for k = 1, 2 do
+				order_bird(if k == 1 then RED_MODEL else BLUE_MODEL, k)
 			end
 			go("measure")
 		elseif not yes("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", DICT) then
 			if phase_t > 60 then
 				say("the fight clips did not load")
-				scene = { free = true, people = {} }
+				scene = { free = true }
 			end
 		else
-			seat_people()
-			go("pair")
+						go("pair")
 		end
 	elseif phase == "measure" then
-		if #jobs > 0 or not yes("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", DICT) then
+		if #jobs > 0 or scan == nil and not yes("STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", DICT) then
 			if phase_t > 60 then
 				say("the fight clips did not load")
-				scene = { free = true, people = {} }
+				scene = { free = true }
 				jobs = {}
 				clear_birds()
-				seat_people()
-				go("pair")
+								go("pair")
 			end
-		elseif not birds_there(4) then
-			scene = { free = true, people = {} }
+		elseif not birds_there(2) then
+			scene = { free = true }
 			clear_birds()
-			seat_people()
-			go("pair")
-		elseif phase_t > 1.5 and scan_step(dt) then
+						go("pair")
+		elseif phase_t > 1.5 and (scan ~= nil or away < LOOK) and scan_step(dt) then
 			clear_birds()
-			seat_people()
-			go("pair")
+						go("pair")
 		end
 	elseif phase == "pair" then
 		if not match then
 			clear_birds()
 			new_match()
-			order_bird(RED_MODEL, 1, 2)
-			order_bird(BLUE_MODEL, 2, 2)
+			order_bird(RED_MODEL, 1)
+			order_bird(BLUE_MODEL, 2)
 		elseif #jobs == 0 then
 			if birds_there(2) then
 				for k = 1, 2 do
@@ -922,13 +920,13 @@ local function run(dt: number)
 	elseif phase == "bets" then
 		if not birds_there(2) then
 			match = nil
-			panel = false
+			panel = nil
 			go("pair")
 			return
 		end
 		betting()
 		-- Nobody has to bet: the evening goes on without you.
-		if phase == "bets" and not panel and phase_t > 45 then
+		if phase == "bets" and not panel and phase_t > OPEN then
 			go("ready")
 		end
 	elseif phase == "ready" then
@@ -956,6 +954,26 @@ local function run(dt: number)
 			end
 		elseif phase_t >= match.clip_until then
 			start_clips()
+		elseif not match.seen and phase_t > 1.0 then
+			match.seen = true
+			local at = if match.swap then progress(2, 1) else progress(1)
+			local want = match.clip_from + phase_t / CLIP_S
+			if at and math.abs(at - want) > 0.05 then
+				say(string.format("the clip is at %.0f s instead of %.0f s, they move on their own", at * CLIP_S, want * CLIP_S))
+				scene = { free = true }
+				for k = 1, 2 do
+					for _, c in FIGHTERS do
+						call("TASK::STOP_ANIM_TASK", "h,u32,u32,f32->", built.birds[k], DICT, c, -4.0)
+					end
+				end
+			elseif not built.told then
+				built.told = true
+				local x, y, z = where(built.birds[1])
+				local u, v, w = where(built.birds[2])
+				if x and y and z and u and v and w then
+					say(string.format("fight on, clip at %.0f s: %.1f %.1f %.2f | %.1f %.1f %.2f", (at or want) * CLIP_S, x - RING.x, y - RING.y, z, u - RING.x, v - RING.y, w))
+				end
+			end
 		end
 		if phase_t >= match.line_at then
 			match.line_at = phase_t + 5 + math.random() * 3
@@ -988,7 +1006,9 @@ local function tick(dt: number)
 		allowed = enabled and not yes("VISE::_IS_MISSION_ACTIVE", "->b") and not yes("ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
 		paused = (tonumber(call("MISC::_GET_PAUSE_STATE_FLAGS", "->i32")) or 0) > 0
 		local id = call("LOCALIZATION::GET_CURRENT_LANGUAGE", "->i32")
-		T = if id == 2 then TEXT.de else TEXT.en
+		-- The game gives the hash of the language's short name.
+		local lang = (tonumber(id) or 0) % 4294967296
+		T = if lang == 2 or lang == GERMAN or lang == GERMANY then TEXT.de else TEXT.en
 	end
 	local me = call("PLAYER::PLAYER_PED_ID", "->h")
 	local x, y, z
@@ -1012,6 +1032,7 @@ local function tick(dt: number)
 	end
 	local p = pit or AREA
 	local d = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
+	away = d
 	if built then
 		last_near = d < 7.5 and math.abs(z - pit.z) < 4 and not yes("PED::IS_PED_IN_ANY_VEHICLE", "h,b,b,b->b", me, false, false, false)
 		if d > FAR then
@@ -1024,6 +1045,7 @@ local function tick(dt: number)
 		if clock >= site_wait then
 			-- The hall can go while you are still not far away.
 			site_wait = clock + 1
+			call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", RING.x, RING.y, RING.z)
 			gone = if hall() then 0 else gone + 1
 			if gone > 2 then
 				gone = 0
@@ -1034,6 +1056,8 @@ local function tick(dt: number)
 		run(dt)
 	elseif d < NEAR and clock >= site_wait and not paused then
 		site_wait = clock + 1
+		-- From so far away the floor is not there yet by itself.
+		call("STREAMING::REQUEST_COLLISION_AT_COORD", "v3->", RING.x, RING.y, RING.z)
 		local floor = hall()
 		if floor then
 			pit = { x = RING.x, y = RING.y, z = floor }
@@ -1083,11 +1107,14 @@ local function draw()
 	if clock < toast_until then
 		text(mid, sh * 0.70, toast, 30, true, WHITE, 0.5)
 	end
+	if phase == "measure" and last_near then
+		text(mid, sh * 0.86, T.wait, 24, true, WHITE, 0.5)
+	end
 	if not match or not last_near and phase ~= "fight" and phase ~= "result" then
 		return
 	end
 	-- Your bird is teal, the other one yellow.
-	local mine = match.mine or (if panel then side else 0)
+	local mine = match.mine or 0
 	local function colour(k: number): any
 		return if mine == 0 then (if k == 1 then YELLOW else TEAL) elseif k == mine then TEAL else YELLOW
 	end
@@ -1097,28 +1124,68 @@ local function draw()
 		rect(mid - w / 2, sh * 0.86, w, 44 * s, dark, 0.72, 8)
 		text(mid, sh * 0.86 + 9 * s, t, 24, true, WHITE, 0.5)
 	elseif phase == "bets" then
-		local w, h = 720 * s, 300 * s
-		local x, y = mid - w / 2, sh * 0.62
-		rect(x, y, w, h, dark, 0.84, 12)
-		text(mid, y + 14 * s, T.title, 26, true, GREY, 0.5)
-		for k = 1, 2 do
-			local b = match.birds[k]
-			local cx = x + (if k == 1 then 20 else 370) * s
-			local on = side == k
-			rect(cx, y + 54 * s, 330 * s, 122 * s, if on then { 0.10, 0.22, 0.22 } else { 0.10, 0.11, 0.14 }, 0.95, 8)
-			if on then
-				rect(cx, y + 54 * s, 5 * s, 122 * s, TEAL, 1, 2)
-			end
-			text(cx + 18 * s, y + 62 * s, b.name, 32, true, if on then TEAL else WHITE)
-			local won, lost = record(b)
-			text(cx + 18 * s, y + 104 * s, string.format("%d-%d %s", won, lost, T.wins), 20, false, GREY)
-			text(cx + 18 * s, y + 134 * s, string.format("%s %.2f", T.pays, match.odds[k]), 26, true, YELLOW)
+		-- The same menu as in Cage Nights.
+		local u = sh / 100
+		local title, sub, list = items()
+		local w, row = u * 56, u * 3.9
+		local h = u * 14.6 + row * #list
+		local x, y = u * 6, sh * 0.24
+		local function box(bx: number, by: number, bw: number, bh: number, c: any, a: number, r: number)
+			ui.draw_rect(bx, by, bw, bh, c[1], c[2], c[3], a, r)
 		end
-		local stake = STAKES[stake_at]
-		text(x + 20 * s, y + 194 * s, string.format("%s  $%s", T.stake, money(stake)), 32, true, if cash >= stake then WHITE else { 0.95, 0.35, 0.3 })
-		text(x + w - 20 * s, y + 194 * s, "> $" .. money(stake * match.odds[side]), 32, true, TEAL, 1)
-		text(x + 20 * s, y + 234 * s, string.format("%s $%s", T.cash, money(cash)), 20, false, GREY)
-		text(mid, y + 268 * s, T.help, 18, false, GREY, 0.5)
+		-- Smaller until it fits.
+		local function fit(tx: number, ty: number, t: string, px: number, bold: boolean, wide: number, c: any, align: number?)
+			local size = px
+			while size > 12 and ui.measure_text(t, font(size * s, bold)) > wide do
+				size -= 1
+			end
+			text(tx, ty, t, size, bold, c, align)
+		end
+		box(x, y, w, h, { 0.03, 0.03, 0.04 }, 0.86, u)
+		box(x + u, y, w - u * 2, u * 0.35, { 0.78, 0.12, 0.18 }, 1, u * 0.17)
+		fit(x + u * 3, y + u * 1.5, title, 34, true, w - u * 20, WHITE)
+		text(x + w - u * 3, y + u * 2, "$" .. money(cash), 26, true, { 0.55, 0.90, 0.45 }, 1)
+		fit(x + u * 3, y + u * 5.7, sub, 17, false, w - u * 6, GREY)
+		for i, item in list do
+			local ry = y + u * 9 + row * (i - 1)
+			local on = i == pick
+			if on then
+				box(x + u * 1.6, ry - u * 0.5, w - u * 3.2, row - u * 0.3, TEAL, 0.22, u * 0.5)
+				box(x + u * 1.6, ry - u * 0.5, u * 0.45, row - u * 0.3, TEAL, 1, u * 0.2)
+			end
+			fit(x + u * 3.2, ry, item[1], 25, true, w * 0.52, if on then TEAL else WHITE)
+			fit(x + w - u * 3, ry + u * 0.3, item[2], 18, false, w * 0.38, if item[2] == T.poor then { 0.95, 0.30, 0.25 } else GREY, 1)
+		end
+		local at, fy, k = x + u * 3, y + h - u * 4, u * 2.9
+		for n, word in { T.choose, T.take, T.back } do
+			local wide = k
+			if with_pad then
+				if n == 1 then
+					local arm = k * 0.34
+					box(at + (k - arm) / 2, fy, arm, k, WHITE, 1, k * 0.08)
+					box(at, fy + (k - arm) / 2, k, arm, { 0.38, 0.38, 0.42 }, 1, k * 0.08)
+				else
+					box(at, fy, k, k, { 0.62, 0.62, 0.66 }, 1, k / 2)
+					box(at + k * 0.05, fy + k * 0.05, k * 0.9, k * 0.9, { 0.13, 0.13, 0.16 }, 1, k * 0.45)
+					if n == 2 then
+						local a, b = k * 0.31, k * 0.69
+						ui.draw_line(at + a, fy + a, at + b, fy + b, 0.55, 0.70, 0.98, 1, k * 0.09)
+						ui.draw_line(at + a, fy + b, at + b, fy + a, 0.55, 0.70, 0.98, 1, k * 0.09)
+					else
+						box(at + k * 0.26, fy + k * 0.26, k * 0.48, k * 0.48, { 0.98, 0.42, 0.42 }, 1, k * 0.24)
+						box(at + k * 0.35, fy + k * 0.35, k * 0.30, k * 0.30, { 0.13, 0.13, 0.16 }, 1, k * 0.15)
+					end
+				end
+			else
+				local key = T.keys[n]
+				wide = math.max(k, ui.measure_text(key, font(18 * s, true)) + k * 0.6)
+				box(at, fy + k * 0.08, wide, k, { 0.55, 0.55, 0.55 }, 1, k * 0.2)
+				box(at, fy, wide, k * 0.96, WHITE, 1, k * 0.2)
+				text(at + wide / 2, fy + k * 0.16, key, 18, true, { 0.05, 0.05, 0.06 }, 0.5)
+			end
+			at += wide + u * 0.9
+			at += text(at, fy + k * 0.12, word, 20, true, WHITE) + u * 2.6
+		end
 	elseif phase == "ready" then
 		text(mid, sh * 0.12, T.soon, 34, true, WHITE, 0.5)
 	elseif phase == "fight" or phase == "result" then
