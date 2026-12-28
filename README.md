@@ -7,7 +7,7 @@ Rooster fights with bets for PengVIn. Go to the rooster on the map by the docks 
 - Bets from $100 to $10,000 out of your own cash.
 - The birds use the fight the game made for this ring. Nobody dies: the loser gives up.
 - The crowd is there from 100 metres away. On the first visit the birds take a little under a minute to come in.
-- Closed while a mission runs.
+- Closed while a mission runs. A fight it interrupts is called off and your stake comes back. If you walk away, the bet still counts.
 
 | | Keyboard | Controller |
 |---|---|---|

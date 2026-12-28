@@ -67,7 +67,7 @@ local function back(id) return function(h) assert(h == id) W.signs -= 1 return t
 local MAP = { style_remove = back(902), sprite_remove = back(901) }
 function MAP.sprite_add(_, o) assert(#o.rgba == o.width * o.height * 4 and o.shape == "pin" and o.fit == "inside") return given(901)() end
 function MAP.style_add(_, o) assert(o.parent and o.sprite) local id, e = given(902)() W.late -= 1 return id, e end
-F["VISE::_ADD_CASH"] = function(w, d) assert(w == 0x96F2DE61 and d == math.floor(d)) W.cash += d assert(W.cash >= 0) return W.cash end
+F["VISE::_ADD_CASH"] = function(w, d) assert(w == 0x96F2DE61 and d == math.floor(d)) if W.refuse and d < 0 then return -1 end W.cash += d assert(W.cash >= 0) return W.cash end
 F["STREAMING::HAS_ANIM_DICT_LOADED"] = function(d) assert(d == 0x938BAACE) return true end
 F["STREAMING::IS_MODEL_VALID"] = function() return true end
 F["STREAMING::HAS_MODEL_LOADED"] = function() return true end

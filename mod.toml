@@ -1,5 +1,5 @@
 name = "Feather Pit"
-version = "0.3.0"
+version = "0.3.1"
 author = "SilentProvider244"
 description = "Rooster fights with bets by the docks of Watson Bay: eight birds with records, odds and a crowd."
 library = "libfeather_pit.so"

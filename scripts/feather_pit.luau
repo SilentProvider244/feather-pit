@@ -1,5 +1,5 @@
 --!strict
--- Feather Pit 0.3.0, SilentProvider244, GPL-3.0-or-later.
+-- Feather Pit 0.3.1, SilentProvider244, GPL-3.0-or-later.
 -- Rooster fights with bets, in the hall the story uses for them: the ring, the board and the lamps are the game's own.
 -- The birds fight with the scene that was made for this ring. The first time it is played through once, out of sight and
 -- faster, to learn from when to when the two really go at each other: the rest of it is waiting and being carried.
@@ -285,9 +285,9 @@ local function pin()
 	end
 end
 
--- Pays the stake back when a fight cannot be finished. Whoever just walks away has their bet settled.
-local function settle()
-	if bet and match then
+-- Pays the stake back when a fight is called off. Whoever just walks away has their bet settled.
+local function settle(called_off: boolean?)
+	if bet and match and not called_off then
 		if bet.side == match.winner then
 			call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, bet.pays)
 		end
@@ -301,7 +301,7 @@ local function tear_down(why: string)
 	if not built then
 		return
 	end
-	settle()
+	settle(why ~= "you left")
 	for _, h in built.birds do
 		drop_ped(h)
 	end
@@ -770,7 +770,7 @@ local function place_bet(stake: number)
 	end
 	local after = call("VISE::_ADD_CASH", "u32,i64->i64", WALLET, -stake)
 	-- Only a stake that really left the wallet is a bet.
-	if type(after) ~= "number" or after > before - stake then
+	if type(after) ~= "number" or after < 0 or after > before - stake then
 		say("the wallet did not take the stake")
 		tell(string.upper(string.sub(T.poor, 1, 1)) .. string.sub(T.poor, 2), 2.5)
 		return

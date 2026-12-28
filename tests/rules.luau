@@ -42,6 +42,18 @@ end
 assert(wins > 12 and wins < 48, "wins " .. wins)
 -- no money: no bet
 assert(step(90, function() return drawn("Wette setzen") end)) W.cash = 50 W.keys.E = true step(.1) W.keys[13] = true step(.1) assert(drawn("nicht genug Bargeld")) W.keys[13] = true step(.1) assert(W.cash == 50 and drawn("Nicht genug Bargeld")) W.keys[38] = true step(.1) W.keys[13] = true step(.1) assert(drawn("gegen")) W.keys[8] = true step(.1) assert(not drawn("gegen"))
+-- a wallet that refuses the stake: no bet
+W.cash = 5000 W.keys.E = true step(.1) W.keys[13] = true step(.1) W.refuse = true W.keys[13] = true step(.1) W.refuse = false
+assert(W.cash == 5000 and logged("the wallet did not take the stake"), "a refused stake is no bet") W.keys[8] = true step(.1) W.keys[8] = true step(.1)
+-- called off in the middle of a fight: the stake comes back, whoever would have won
+local called = { mission = { function() W.mission = true end, function() W.mission = false end }, off = { function() W.config({ enabled = false }) end, function() W.config({ enabled = true }) end } }
+for what, f in called do
+	for n = 1, 12 do
+		assert(step(120, function() return drawn("Wette setzen") end), "the bet is offered") W.cash = 5000
+		W.keys.E = true step(.1) W.keys[13] = true step(.1) W.keys[13] = true step(.1) assert(W.cash < 5000, "the stake is paid")
+		step(6) f[1]() step(1) assert(W.cash == 5000, what .. ": the stake comes back, not " .. W.cash) f[2]() step(1) assert(W.cash == 5000, "only once")
+	end
+end
 -- a mission clears everything, and it comes back after
 W.mission = true step(1) assert(count("ped") == 0 and count("thing") == 0 and W.blips == 0, "a mission has the place for itself")
 W.mission = false step(20) assert(count("ped") == 11 and W.blips == 1)
